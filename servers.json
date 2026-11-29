@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Cricket Analytics (localhost)",
+      "Group": "Servers",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "postgres",
+      "Username": "postgres",
+      "SSLMode": "prefer",
+      "Comment": "Imported from the Cricket Analytics ETL project. Database: cricket_analytics. pgAdmin will ask for the password on first connect."
+    }
+  }
+}

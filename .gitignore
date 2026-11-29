@@ -1,0 +1,43 @@
+# ---- Secrets (never commit these) ----
+.env
+*.pem
+*.key
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---- Virtual environments ----
+venv/
+.venv/
+env/
+ENV/
+
+# ---- Generated runtime artefacts ----
+logs/*.log
+logs/*.txt
+logs/*.json
+data/raw/api_cache/
+data/raw/raw_cricket_data.json
+data/processed/*.csv
+data/processed/quality_report.json
+visualizations/*.png
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# ---- Temporary files ----
+*.tmp
+*.bak
+~$*
+
+# ---- Entire raw dataset directory ----
+data/raw/

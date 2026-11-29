@@ -1,0 +1,25 @@
+# Cricket Analytics ETL Pipeline - Python dependencies
+# Install with:  pip install -r requirements.txt
+
+# Data processing
+pandas>=2.0
+numpy>=1.24
+
+# Extraction (HTTP + JSON)
+requests>=2.31
+
+# Database
+SQLAlchemy>=2.0
+psycopg2-binary>=2.9
+
+# Configuration
+python-dotenv>=1.0
+
+# Visualisation
+matplotlib>=3.7
+
+# Testing
+pytest>=7.4
+
+# Optional: only needed to open notebooks/cricket_analysis.ipynb
+# jupyterlab>=4.0
