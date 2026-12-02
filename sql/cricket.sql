@@ -27,6 +27,15 @@
 -- ---------------------------------------------------------------------------
 -- Dimension: teams
 -- ---------------------------------------------------------------------------
+
+SELECT current_database();
+
+SELECT table_name
+FROM information_schema.tables
+WHERE table_schema = 'public'
+ORDER BY table_name;
+
+
 CREATE TABLE IF NOT EXISTS teams (
     team_id       SERIAL PRIMARY KEY,
     team_address  TEXT NOT NULL UNIQUE,          -- natural key from the API, e.g. 'sri-lanka'
@@ -244,7 +253,7 @@ COMMENT ON TABLE pipeline_runs IS 'One row per pipeline execution: makes reruns 
 -- ============================================================
 
 -- ============================================================
--- 2. BASIC TO MODERATE ANALYTICS QUERIES
+-- 2.ANALYTICS QUERIES
 -- ============================================================
 
 -- QUERY 1: Show all matches
