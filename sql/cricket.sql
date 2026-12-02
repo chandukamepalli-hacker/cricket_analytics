@@ -256,137 +256,267 @@ COMMENT ON TABLE pipeline_runs IS 'One row per pipeline execution: makes reruns 
 -- 2.ANALYTICS QUERIES
 -- ============================================================
 
--- QUERY 1: Show all matches
-SELECT * FROM matches;
-
--- QUERY 2: Show completed matches
-SELECT * FROM matches WHERE status = 'completed';
-
--- QUERY 3: Show the latest 10 matches
-SELECT * FROM matches ORDER BY match_date DESC LIMIT 10;
-
--- QUERY 4: Count matches by format
-SELECT format, COUNT(*) AS total_matches
-FROM matches
-GROUP BY format
-ORDER BY total_matches DESC;
-
--- QUERY 5: Count matches by status
-SELECT status, COUNT(*) AS total_matches
-FROM matches
-GROUP BY status;
-
--- QUERY 6: Matches at each venue
-SELECT venue, COUNT(*) AS matches_played
-FROM matches
-GROUP BY venue
-ORDER BY matches_played DESC;
-
--- QUERY 7: Top 10 batsmen by total runs
+-- 1. Batting Performance Leaderboard
 SELECT p.player_name, SUM(b.runs) AS total_runs
 FROM batting_performance b
 JOIN players p ON b.player_id = p.player_id
 WHERE b.is_super_over = FALSE
-GROUP BY p.player_name
+GROUP BY p.player_id, p.player_name
 ORDER BY total_runs DESC
 LIMIT 10;
 
--- QUERY 8: Players with at least 50 runs
-SELECT p.player_name, SUM(b.runs) AS total_runs
-FROM batting_performance b
-JOIN players p ON b.player_id = p.player_id
-GROUP BY p.player_name
-HAVING SUM(b.runs) >= 50
-ORDER BY total_runs DESC;
 
--- QUERY 9: Total fours and sixes by player
-SELECT p.player_name, SUM(b.fours) AS total_fours, SUM(b.sixes) AS total_sixes
+-- 2. Batting Efficiency Benchmarking
+SELECT p.player_name,
+       SUM(b.runs) AS total_runs,
+       ROUND(SUM(b.runs) * 100.0 /
+       NULLIF(SUM(b.balls_faced), 0), 2) AS strike_rate
 FROM batting_performance b
-JOIN players p ON b.player_id = p.player_id
-GROUP BY p.player_name
-ORDER BY total_sixes DESC;
-
--- QUERY 10: Top bowlers by wickets
-SELECT p.player_name, SUM(b.wickets) AS total_wickets
-FROM bowling_performance b
 JOIN players p ON b.player_id = p.player_id
 WHERE b.is_super_over = FALSE
-GROUP BY p.player_name
+GROUP BY p.player_id, p.player_name
+HAVING SUM(b.balls_faced) >= 20
+ORDER BY strike_rate DESC
+LIMIT 10;
+
+
+-- 3. Boundary Contribution Analysis
+SELECT p.player_name,
+       SUM(b.fours) AS total_fours,
+       SUM(b.sixes) AS total_sixes,
+       SUM(b.boundary_runs) AS boundary_runs,
+       SUM(b.runs) AS total_runs
+FROM batting_performance b
+JOIN players p ON b.player_id = p.player_id
+WHERE b.is_super_over = FALSE
+GROUP BY p.player_id, p.player_name
+ORDER BY boundary_runs DESC
+LIMIT 10;
+
+
+-- 4. Batting Consistency Analysis
+SELECT p.player_name,
+       COUNT(*) AS innings_played,
+       ROUND(AVG(b.runs), 2) AS average_runs,
+       ROUND(STDDEV_POP(b.runs), 2) AS runs_std_deviation
+FROM batting_performance b
+JOIN players p ON b.player_id = p.player_id
+WHERE b.is_super_over = FALSE
+GROUP BY p.player_id, p.player_name
+HAVING COUNT(*) >= 2
+ORDER BY runs_std_deviation ASC;
+
+
+-- 5. Bowling Effectiveness Analysis
+SELECT p.player_name,
+       SUM(b.wickets) AS total_wickets,
+       SUM(b.runs_conceded) AS runs_conceded,
+       SUM(b.balls_bowled) AS balls_bowled
+FROM bowling_performance b
+JOIN players p ON b.player_id = p.player_id
+GROUP BY p.player_id, p.player_name
 ORDER BY total_wickets DESC
 LIMIT 10;
 
--- QUERY 11: Team innings summary
-SELECT t.team_name, COUNT(*) AS innings, SUM(i.total_runs) AS total_runs,
-       ROUND(AVG(i.total_runs), 2) AS average_score
-FROM match_innings i
-JOIN teams t ON i.batting_team_id = t.team_id
-WHERE i.is_super_over = FALSE
-GROUP BY t.team_name
-ORDER BY total_runs DESC;
 
--- QUERY 12: Highest team innings scores
-SELECT t.team_name, i.total_runs, i.total_wickets, i.match_id
-FROM match_innings i
-JOIN teams t ON i.batting_team_id = t.team_id
-ORDER BY i.total_runs DESC
+-- 6. Bowling Economy Benchmarking
+SELECT p.player_name,
+       SUM(b.runs_conceded) AS runs_conceded,
+       SUM(b.balls_bowled) AS balls_bowled,
+       ROUND(SUM(b.runs_conceded) * 6.0 /
+       NULLIF(SUM(b.balls_bowled), 0), 2) AS economy_rate
+FROM bowling_performance b
+JOIN players p ON b.player_id = p.player_id
+GROUP BY p.player_id, p.player_name
+HAVING SUM(b.balls_bowled) >= 12
+ORDER BY economy_rate ASC
 LIMIT 10;
 
--- QUERY 13: Matches won by each team
-SELECT t.team_name, COUNT(*) AS wins
-FROM matches m
-JOIN teams t ON m.winner_team_id = t.team_id
-WHERE m.status = 'completed'
-GROUP BY t.team_name
-ORDER BY wins DESC;
 
--- QUERY 14: Batting first vs batting second (simple innings comparison)
-SELECT innings_number, COUNT(*) AS innings_count,
-       ROUND(AVG(total_runs), 2) AS average_runs
+-- 7. All-Rounder Performance Assessment
+WITH batting AS (
+    SELECT player_id, SUM(runs) AS total_runs
+    FROM batting_performance
+    WHERE is_super_over = FALSE
+    GROUP BY player_id
+),
+bowling AS (
+    SELECT player_id, SUM(wickets) AS total_wickets
+    FROM bowling_performance
+    GROUP BY player_id
+)
+SELECT p.player_name, bt.total_runs, bw.total_wickets
+FROM players p
+JOIN batting bt ON p.player_id = bt.player_id
+JOIN bowling bw ON p.player_id = bw.player_id
+WHERE bt.total_runs > 0 AND bw.total_wickets > 0
+ORDER BY bt.total_runs DESC, bw.total_wickets DESC;
+
+
+-- 8. Team Performance KPI Analysis
+WITH team_matches AS (
+    SELECT team1_id AS team_id, winner_team_id
+    FROM matches
+    WHERE status = 'completed'
+    UNION ALL
+    SELECT team2_id AS team_id, winner_team_id
+    FROM matches
+    WHERE status = 'completed'
+)
+SELECT t.team_name,
+       COUNT(*) AS matches_played,
+       COUNT(*) FILTER (
+           WHERE tm.team_id = tm.winner_team_id
+       ) AS matches_won,
+       ROUND(
+           COUNT(*) FILTER (
+               WHERE tm.team_id = tm.winner_team_id
+           ) * 100.0 / NULLIF(COUNT(*), 0), 2
+       ) AS win_percentage
+FROM team_matches tm
+JOIN teams t ON tm.team_id = t.team_id
+GROUP BY t.team_id, t.team_name
+ORDER BY win_percentage DESC;
+
+
+-- 9. Toss Impact Assessment
+SELECT COUNT(*) AS total_matches,
+       COUNT(*) FILTER (
+           WHERE toss_winner_team_id = winner_team_id
+       ) AS toss_winner_victories,
+       COUNT(*) FILTER (
+           WHERE toss_winner_team_id <> winner_team_id
+       ) AS toss_winner_defeats,
+       ROUND(
+           COUNT(*) FILTER (
+               WHERE toss_winner_team_id = winner_team_id
+           ) * 100.0 / NULLIF(COUNT(*), 0), 2
+       ) AS toss_win_conversion_percentage
+FROM matches
+WHERE status = 'completed'
+  AND winner_team_id IS NOT NULL
+  AND toss_winner_team_id IS NOT NULL;
+
+
+-- 10. Chasing vs Defending Performance Analysis
+WITH innings_results AS (
+    SELECT m.match_id,
+           m.winner_team_id,
+           MAX(i.team_id) FILTER (
+               WHERE i.innings_number = 1
+           ) AS first_innings_team,
+           MAX(i.team_id) FILTER (
+               WHERE i.innings_number = 2
+           ) AS second_innings_team
+    FROM matches m
+    JOIN match_innings i ON m.match_id = i.match_id
+    WHERE m.status = 'completed'
+      AND i.is_super_over = FALSE
+    GROUP BY m.match_id, m.winner_team_id
+)
+SELECT CASE
+           WHEN winner_team_id = second_innings_team
+               THEN 'Chasing'
+           WHEN winner_team_id = first_innings_team
+               THEN 'Defending'
+           ELSE 'Other / No result'
+       END AS match_strategy,
+       COUNT(*) AS matches_won
+FROM innings_results
+GROUP BY match_strategy
+ORDER BY matches_won DESC;
+
+
+-- 11. Venue Scoring Intelligence
+SELECT m.venue,
+       COUNT(DISTINCT m.match_id) AS matches_played,
+       ROUND(AVG(i.total_runs), 2) AS average_innings_score,
+       MAX(i.total_runs) AS highest_innings_score
+FROM matches m
+JOIN match_innings i ON m.match_id = i.match_id
+WHERE m.status = 'completed'
+  AND i.is_super_over = FALSE
+GROUP BY m.venue
+ORDER BY average_innings_score DESC;
+
+
+-- 12. High-Scoring Venue Identification
+SELECT m.venue,
+       COUNT(*) AS innings_count,
+       ROUND(AVG(i.total_runs), 2) AS average_score,
+       MAX(i.total_runs) AS highest_score,
+       COUNT(*) FILTER (
+           WHERE i.total_runs >= 150
+       ) AS high_scoring_innings
+FROM matches m
+JOIN match_innings i ON m.match_id = i.match_id
+WHERE m.status = 'completed'
+  AND i.is_super_over = FALSE
+GROUP BY m.venue
+HAVING COUNT(*) >= 2
+ORDER BY high_scoring_innings DESC, average_score DESC;
+
+
+-- 13. First Innings vs Second Innings Analysis
+SELECT innings_number,
+       COUNT(*) AS innings_count,
+       ROUND(AVG(total_runs), 2) AS average_runs,
+       MAX(total_runs) AS highest_score,
+       ROUND(AVG(run_rate), 2) AS average_run_rate
 FROM match_innings
 WHERE is_super_over = FALSE
 GROUP BY innings_number
 ORDER BY innings_number;
 
--- QUERY 15: Run rate by innings
-SELECT t.team_name, i.match_id, i.innings_number, i.total_runs, i.run_rate
-FROM match_innings i
-JOIN teams t ON i.batting_team_id = t.team_id
-WHERE i.is_super_over = FALSE
-ORDER BY i.run_rate DESC;
 
--- QUERY 16: Rank batsmen by total runs (Window Function)
-SELECT player_name, total_runs,
-       RANK() OVER (ORDER BY total_runs DESC) AS run_rank
-FROM (
-    SELECT p.player_name, SUM(b.runs) AS total_runs
+-- 14. Team Batting Output Analysis
+SELECT t.team_name,
+       COUNT(DISTINCT i.match_id) AS matches_involved,
+       SUM(i.total_runs) AS total_runs,
+       ROUND(AVG(i.total_runs), 2) AS average_innings_score,
+       MAX(i.total_runs) AS highest_innings_score
+FROM match_innings i
+JOIN teams t ON i.team_id = t.team_id
+WHERE i.is_super_over = FALSE
+GROUP BY t.team_id, t.team_name
+ORDER BY total_runs DESC;
+
+
+-- 15. Player Performance Ranking
+WITH player_performance AS (
+    SELECT p.player_id,
+           p.player_name,
+           SUM(b.runs) AS total_runs
     FROM batting_performance b
     JOIN players p ON b.player_id = p.player_id
     WHERE b.is_super_over = FALSE
-    GROUP BY p.player_name
-) AS player_runs;
+    GROUP BY p.player_id, p.player_name
+)
+SELECT player_name,
+       total_runs,
+       RANK() OVER (
+           ORDER BY total_runs DESC
+       ) AS performance_rank
+FROM player_performance
+ORDER BY performance_rank;
 
--- QUERY 17: Number rows for matches by date (Window Function)
-SELECT match_id, match_date,
-       ROW_NUMBER() OVER (ORDER BY match_date) AS match_number
-FROM matches;
-
--- QUERY 18: Team run totals with overall total (Window Function)
-SELECT t.team_name, SUM(i.total_runs) AS team_runs,
-       SUM(SUM(i.total_runs)) OVER () AS all_team_runs
-FROM match_innings i
-JOIN teams t ON i.batting_team_id = t.team_id
-WHERE i.is_super_over = FALSE
-GROUP BY t.team_name
-ORDER BY team_runs DESC;
 
 -- ============================================================
--- 3. SIMPLE BUSINESS ANALYSIS QUESTIONS
+-- 3. KEY BUSINESS ANALYSIS QUESTIONS
 -- ============================================================
--- 1. Which players scored the most runs? (Query 7)
--- 2. Which bowlers took the most wickets? (Query 10)
--- 3. Which team scored the most runs in total? (Query 11)
--- 4. Which venue hosted the most matches? (Query 6)
--- 5. Which team won the most matches? (Query 13)
--- 6. What is the average score in the first and second innings? (Query 14)
--- 7. Which players scored at least 50 runs? (Query 8)
--- 8. Which matches had the highest team scores? (Query 12)
+
+-- 1. Which players are the top run scorers? (Batting Performance Analysis)
+
+-- 2. Which bowlers deliver the best wicket-taking performance? (Bowling Effectiveness Analysis)
+
+-- 3. Which teams have the highest match-winning percentage? (Team Performance KPI Analysis)
+
+-- 4. Does winning the toss provide a match-winning advantage? (Toss Impact Analysis)
+
+-- 5. Are teams more successful when chasing or defending targets? (Match Strategy Analysis)
+
+-- 6. Which venues provide the highest-scoring conditions? (Venue Performance Analysis)
+
+-- 7. Which players contribute significantly through both batting and bowling? (All-Rounder Analysis)
+
+-- 8. How do players rank based on their total batting performance? (Player Performance Ranking)
