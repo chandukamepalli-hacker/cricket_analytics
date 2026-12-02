@@ -379,55 +379,7 @@ GROUP BY t.team_id, t.team_name
 ORDER BY win_percentage DESC;
 
 
--- 9. Toss Impact Assessment
-SELECT COUNT(*) AS total_matches,
-       COUNT(*) FILTER (
-           WHERE toss_winner_team_id = winner_team_id
-       ) AS toss_winner_victories,
-       COUNT(*) FILTER (
-           WHERE toss_winner_team_id <> winner_team_id
-       ) AS toss_winner_defeats,
-       ROUND(
-           COUNT(*) FILTER (
-               WHERE toss_winner_team_id = winner_team_id
-           ) * 100.0 / NULLIF(COUNT(*), 0), 2
-       ) AS toss_win_conversion_percentage
-FROM matches
-WHERE status = 'completed'
-  AND winner_team_id IS NOT NULL
-  AND toss_winner_team_id IS NOT NULL;
-
-
--- 10. Chasing vs Defending Performance Analysis
-WITH innings_results AS (
-    SELECT m.match_id,
-           m.winner_team_id,
-           MAX(i.team_id) FILTER (
-               WHERE i.innings_number = 1
-           ) AS first_innings_team,
-           MAX(i.team_id) FILTER (
-               WHERE i.innings_number = 2
-           ) AS second_innings_team
-    FROM matches m
-    JOIN match_innings i ON m.match_id = i.match_id
-    WHERE m.status = 'completed'
-      AND i.is_super_over = FALSE
-    GROUP BY m.match_id, m.winner_team_id
-)
-SELECT CASE
-           WHEN winner_team_id = second_innings_team
-               THEN 'Chasing'
-           WHEN winner_team_id = first_innings_team
-               THEN 'Defending'
-           ELSE 'Other / No result'
-       END AS match_strategy,
-       COUNT(*) AS matches_won
-FROM innings_results
-GROUP BY match_strategy
-ORDER BY matches_won DESC;
-
-
--- 11. Venue Scoring Intelligence
+-- 9. Venue Scoring Intelligence
 SELECT m.venue,
        COUNT(DISTINCT m.match_id) AS matches_played,
        ROUND(AVG(i.total_runs), 2) AS average_innings_score,
@@ -440,7 +392,7 @@ GROUP BY m.venue
 ORDER BY average_innings_score DESC;
 
 
--- 12. High-Scoring Venue Identification
+-- 10. High-Scoring Venue Identification
 SELECT m.venue,
        COUNT(*) AS innings_count,
        ROUND(AVG(i.total_runs), 2) AS average_score,
@@ -457,7 +409,7 @@ HAVING COUNT(*) >= 2
 ORDER BY high_scoring_innings DESC, average_score DESC;
 
 
--- 13. First Innings vs Second Innings Analysis
+-- 11. First Innings vs Second Innings Analysis
 SELECT innings_number,
        COUNT(*) AS innings_count,
        ROUND(AVG(total_runs), 2) AS average_runs,
@@ -469,20 +421,7 @@ GROUP BY innings_number
 ORDER BY innings_number;
 
 
--- 14. Team Batting Output Analysis
-SELECT t.team_name,
-       COUNT(DISTINCT i.match_id) AS matches_involved,
-       SUM(i.total_runs) AS total_runs,
-       ROUND(AVG(i.total_runs), 2) AS average_innings_score,
-       MAX(i.total_runs) AS highest_innings_score
-FROM match_innings i
-JOIN teams t ON i.team_id = t.team_id
-WHERE i.is_super_over = FALSE
-GROUP BY t.team_id, t.team_name
-ORDER BY total_runs DESC;
-
-
--- 15. Player Performance Ranking
+-- 12. Player Performance Ranking
 WITH player_performance AS (
     SELECT p.player_id,
            p.player_name,
@@ -511,12 +450,10 @@ ORDER BY performance_rank;
 
 -- 3. Which teams have the highest match-winning percentage? (Team Performance KPI Analysis)
 
--- 4. Does winning the toss provide a match-winning advantage? (Toss Impact Analysis)
+-- 4. Are teams more successful when chasing or defending targets? (Match Strategy Analysis)
 
--- 5. Are teams more successful when chasing or defending targets? (Match Strategy Analysis)
+-- 5. Which venues provide the highest-scoring conditions? (Venue Performance Analysis)
 
--- 6. Which venues provide the highest-scoring conditions? (Venue Performance Analysis)
+-- 6. Which players contribute significantly through both batting and bowling? (All-Rounder Analysis)
 
--- 7. Which players contribute significantly through both batting and bowling? (All-Rounder Analysis)
-
--- 8. How do players rank based on their total batting performance? (Player Performance Ranking)
+-- 7. How do players rank based on their total batting performance? (Player Performance Ranking)
